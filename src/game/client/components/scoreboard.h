@@ -5,6 +5,7 @@
 
 #include <engine/console.h>
 #include <engine/graphics.h>
+#include <engine/keys.h>
 
 #include <game/client/component.h>
 #include <game/client/ui.h>
@@ -44,7 +45,6 @@ class CScoreboard : public CComponent
 	bool m_MouseUnlocked = false;
 
 	void SetUiMousePos(vec2 Pos);
-	void LockMouse();
 
 	class CScoreboardPopupContext : public SPopupMenuId
 	{
@@ -114,6 +114,10 @@ public:
 	bool OnInput(const IInput::CEvent &Event) override;
 
 	bool IsActive() const;
+
+	bool IsMouseUnlocked() const { return m_MouseUnlocked; }
+	void LockMouse();
+	void UnlockMouse();
 };
 
 #endif

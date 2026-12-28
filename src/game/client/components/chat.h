@@ -16,6 +16,7 @@
 #include <game/client/lineinput.h>
 #include <game/client/render.h>
 
+#include <string>
 #include <vector>
 
 constexpr auto SAVES_FILE = "ddnet-saves.txt";
@@ -28,7 +29,7 @@ class CChat : public CComponent
 
 	enum
 	{
-		MAX_LINES = 64,
+		MAX_LINES = 1000,
 	};
 
 	CLineInputBuffered<MAX_CHAT_LENGTH> m_Input;
@@ -39,6 +40,7 @@ class CChat : public CComponent
 		void Reset(CChat &This);
 
 		bool m_Initialized;
+		int64_t m_Id = 0;
 		int64_t m_Time;
 		float m_aYOffset[2];
 		int m_ClientId;
@@ -54,6 +56,10 @@ class CChat : public CComponent
 
 		STextContainerIndex m_TextContainerIndex;
 		int m_QuadContainerIndex;
+		STextContainerIndex m_PrefixSelectionContainerIndex;
+		STextContainerIndex m_BodySelectionContainerIndex;
+		int m_SelectionStartChar = -1;
+		int m_SelectionEndChar = -1;
 
 		std::shared_ptr<CManagedTeeRenderInfo> m_pManagedTeeRenderInfo;
 
@@ -67,6 +73,34 @@ class CChat : public CComponent
 
 	CLine m_aLines[MAX_LINES];
 	int m_CurrentLine;
+	int m_NumLines = 0;
+	int m_ScrollOffset = 0;
+	int64_t m_NextLineId = 0;
+
+	struct CSelectionRange
+	{
+		int64_t m_LineId = 0;
+		int m_StartChar = 0;
+		int m_EndChar = 0;
+		std::string m_Text;
+	};
+
+	bool m_Selecting = false;
+	bool m_SelectionJustReleased = false;
+	vec2 m_SelectionPress = vec2(0.0f, 0.0f);
+	vec2 m_SelectionRelease = vec2(0.0f, 0.0f);
+	STextContainerIndex m_SelectionCalcContainerIndex;
+	std::vector<CSelectionRange> m_vSelectionRanges;
+
+	vec2 ChatMousePos() const;
+	const char *LineMessageText(const CLine &Line, char *pBuf, size_t BufSize) const;
+	void LinePrefixText(const CLine &Line, char *pBuf, size_t BufSize) const;
+	void LineSelectionText(const CLine &Line, char *pBuf, size_t BufSize) const;
+	void ClearLineSelection(CLine &Line) const;
+	void ResetSelection();
+	void PrepareSelectionCursors(const CLine &Line, vec2 TextPos, float LineWidth, float RealMsgPaddingTee, bool IsScoreBoardOpen, CTextCursor &PrefixCursor, CTextCursor &BodyCursor) const;
+	bool CalculateSegmentRange(CTextCursor Cursor, const char *pText, int Length, const vec2 &PressMouse, const vec2 &ReleaseMouse, int &RangeStart, int &RangeEnd);
+	void UpdateLineSelection(CLine &Line, int StartChar, int EndChar, vec2 TextPos, float LineWidth, float RealMsgPaddingTee, bool IsScoreBoardOpen) const;
 
 	enum
 	{
@@ -152,6 +186,7 @@ class CChat : public CComponent
 	static void ConEcho(IConsole::IResult *pResult, void *pUserData);
 	static void ConEchoConfig(IConsole::IResult *pResult, void *pUserData);
 	static void ConClearChat(IConsole::IResult *pResult, void *pUserData);
+	static void ConToggleChatCursor(IConsole::IResult *pResult, void *pUserData);
 
 	static void ConchainChatOld(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
 	static void ConchainChatFontSize(IConsole::IResult *pResult, void *pUserData, IConsole::FCommandCallback pfnCallback, void *pCallbackUserData);
@@ -159,6 +194,8 @@ class CChat : public CComponent
 
 	bool LineShouldHighlight(const char *pLine, const char *pName);
 	void StoreSave(const char *pText);
+	void ShowMouseForChat();
+	void HideMouseForChat();
 
 public:
 	CChat();
@@ -176,6 +213,7 @@ public:
 	void EchoConfig(const char *pName);
 
 	void OnWindowResize() override;
+	void OnShutdown() override;
 	void OnConsoleInit() override;
 	void OnStateChange(int NewState, int OldState) override;
 	void OnRender() override;
