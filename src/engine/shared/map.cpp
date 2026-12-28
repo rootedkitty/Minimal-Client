@@ -40,6 +40,11 @@ const char *CMap::GetDataString(int Index)
 	return m_DataFile.GetDataString(Index);
 }
 
+std::optional<std::vector<const char *>> CMap::GetDataStringArray(int Index)
+{
+	return m_DataFile.GetDataStringArray(Index);
+}
+
 void CMap::UnloadData(int Index)
 {
 	m_DataFile.UnloadData(Index);
@@ -94,7 +99,10 @@ bool CMap::Load(const char *pFullName, IStorage *pStorage, const char *pPath, in
 	if(!NewDataFile.Open(pFullName, pStorage, pPath, StorageType))
 		return false;
 
-	if(!ValidateMapVersion(NewDataFile))
+	// Replace map items for old versions with items compatible with latest version to avoid version checks when using the map items.
+	if(!ValidateMapVersion(NewDataFile) ||
+		!UpgradeAndValidateInfoItems(NewDataFile) ||
+		!ValidateImageItems(NewDataFile))
 	{
 		NewDataFile.Close();
 		return false;
@@ -104,7 +112,6 @@ bool CMap::Load(const char *pFullName, IStorage *pStorage, const char *pPath, in
 	NewDataFile.GetType(MAPITEMTYPE_GROUP, &GroupsStart, &GroupsNum);
 	NewDataFile.GetType(MAPITEMTYPE_LAYER, &LayersStart, &LayersNum);
 
-	// Replace map items for old versions with items compatible with latest version to avoid version checks when using the map items.
 	// Ensure that we have a game layer and game group.
 	const CMapItemLayerTilemap *pGameLayer = nullptr;
 	std::set<int> UsedLayerItemIndices;
@@ -277,6 +284,106 @@ bool CMap::ValidateMapVersion(CDataFileReader &NewDataFile)
 	{
 		log_error("map/load", "Map version %d is not supported.", pVersionItem->m_Version);
 		return false;
+	}
+	return true;
+}
+
+bool CMap::UpgradeAndValidateInfoItems(CDataFileReader &NewDataFile)
+{
+	int InfoItemIndex, InfoItemNum;
+	NewDataFile.GetType(MAPITEMTYPE_INFO, &InfoItemIndex, &InfoItemNum);
+	if(InfoItemNum == 0)
+	{
+		return true;
+	}
+	if(InfoItemNum > 1)
+	{
+		log_error("map/load", "Map has multiple info items (%d).", InfoItemNum);
+		return false;
+	}
+	const size_t InfoItemSize = NewDataFile.GetItemSize(InfoItemIndex);
+	if(InfoItemSize < sizeof(CMapItemInfo))
+	{
+		log_error("map/load", "Info item is truncated (size %" PRIzu ").", InfoItemSize);
+		return false;
+	}
+	const CMapItemInfo *pInfo = static_cast<CMapItemInfo *>(NewDataFile.GetItem(InfoItemIndex));
+	if(pInfo->m_Version != 1)
+	{
+		log_error("map/load", "Info item has unsupported version %d.", pInfo->m_Version);
+		return false;
+	}
+	if(InfoItemSize < sizeof(CMapItemInfoSettings))
+	{
+		// The settings data index was added without incrementing the version.
+		CMapItemInfoSettings UpgradedInfo;
+		mem_copy(&UpgradedInfo, pInfo, sizeof(CMapItemInfo));
+		UpgradedInfo.m_Settings = -1;
+		if(!NewDataFile.OverrideItemData(InfoItemIndex, &UpgradedInfo, sizeof(UpgradedInfo)))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool CMap::ValidateImageItems(CDataFileReader &NewDataFile)
+{
+	int ImagesStart, ImagesNum;
+	NewDataFile.GetType(MAPITEMTYPE_IMAGE, &ImagesStart, &ImagesNum);
+	for(int ImageIndex = 0; ImageIndex < ImagesNum; ImageIndex++)
+	{
+		const int ImageItemIndex = ImagesStart + ImageIndex;
+		const size_t ImageItemSize = NewDataFile.GetItemSize(ImageItemIndex);
+		if(ImageItemSize < sizeof(CMapItemImage_v1))
+		{
+			log_error("map/load", "Image %d is truncated (size %" PRIzu ").", ImageIndex, ImageItemSize);
+			return false;
+		}
+		const CMapItemImage_v1 *pImage = static_cast<CMapItemImage_v1 *>(NewDataFile.GetItem(ImageItemIndex));
+		if(!in_range(pImage->m_Version, 1, 2))
+		{
+			log_error("map/load", "Image %d has unsupported version %d.", ImageIndex, pImage->m_Version);
+			return false;
+		}
+		if(!in_range(pImage->m_External, 0, 1))
+		{
+			log_error("map/load", "Image %d has invalid external flag %d.", ImageIndex, pImage->m_External);
+			return false;
+		}
+
+		if(pImage->m_Width == 0 && pImage->m_Height == 0 && pImage->m_External)
+		{
+			// Allowed for backwards compatibility with old maps. We don't need the size for external images.
+		}
+		else if(pImage->m_Width <= 0)
+		{
+			log_error("map/load", "Image %d has invalid width %d.", ImageIndex, pImage->m_Width);
+			return false;
+		}
+		else if(pImage->m_Height <= 0)
+		{
+			log_error("map/load", "Image %d has invalid height %d.", ImageIndex, pImage->m_Height);
+			return false;
+		}
+
+		if(pImage->m_Version == 1)
+		{
+			// Don't upgrade to version 2. We don't need to read its property anywhere else except below.
+			return true;
+		}
+		if(ImageItemSize < sizeof(CMapItemImage_v2))
+		{
+			log_error("map/load", "Image %d is truncated (version %d, size %" PRIzu ").", ImageIndex, pImage->m_Version, ImageItemSize);
+			return false;
+		}
+		const CMapItemImage_v2 *pImageV2 = static_cast<const CMapItemImage_v2 *>(pImage);
+		if(pImageV2->m_MustBe1 != 1)
+		{
+			// Only RGBA format is supported. There are virtually no maps with RGB format.
+			log_error("map/load", "Image %d has unsupported format %d.", ImageIndex, pImageV2->m_MustBe1);
+			return false;
+		}
 	}
 	return true;
 }
