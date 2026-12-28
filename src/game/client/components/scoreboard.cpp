@@ -670,7 +670,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 			if(IsColoredTeam)
 			{
 				RowAndSpacing.Draw(GameClient()->GetDDTeamColor(DDTeam).WithAlpha(0.5f), Corners, Rounding);
-
+				
 				CurrentDDTeamSize++;
 
 				if(PrevDDTeam != DDTeam)
@@ -678,6 +678,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 					State.m_TeamStartX = Row.x;
 					State.m_TeamStartY = Row.y;
 				}
+
 
 				CurrentDDTeamSize++;
 
