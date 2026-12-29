@@ -8,7 +8,7 @@ void CFreezeBars::RenderFreezeBar(const int ClientId)
 	const float FreezeBarHeight = 16.0f;
 
 	// pCharacter contains the predicted character for local players or the last snap for players who are spectated
-	const CCharacterCore *pCharacter = &GameClient()->m_aClients[ClientId].m_Predicted;
+	const CCharacterCore *pCharacter = GameClient()->m_aClients[ClientId].m_IsPredictedLocal ? &GameClient()->m_aClients[ClientId].m_RegularPredicted : &GameClient()->m_aClients[ClientId].m_Predicted;
 
 	if(pCharacter->m_FreezeEnd <= 0 ||
 		pCharacter->m_FreezeStart == 0 ||

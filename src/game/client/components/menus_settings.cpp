@@ -119,6 +119,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 	else if(g_Config.m_UiSettingsPage == SETTINGS_MINIMAL)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_ASSETS);
+		RenderSettingsMinimal(MainView);
 	}
 	else if(g_Config.m_UiSettingsPage == SETTINGS_CREDITS)
 	{
@@ -157,6 +158,37 @@ void CMenus::RenderSettings(CUIRect MainView)
 			{
 				Client()->Restart();
 			}
+		}
+	}
+}
+
+void CMenus::RenderSettingsMinimal(CUIRect MainView)
+{
+	CUIRect Button;
+	MainView.HSplitTop(20.0f, &Button, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClFastInput, Localize("Fast Input (reduced visual delay)"), g_Config.m_ClFastInput, &Button))
+	{
+		g_Config.m_ClFastInput ^= 1;
+	}
+
+	MainView.HSplitTop(20.0f, &Button, &MainView);
+	Ui()->DoScrollbarOption(&g_Config.m_ClFastInputAmount, &g_Config.m_ClFastInputAmount, &Button, Localize("Amount"), 1, 40, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
+
+	if(g_Config.m_ClFastInput)
+	{
+		MainView.HSplitTop(20.0f, &Button, &MainView);
+		if(DoButton_CheckBox(&g_Config.m_ClFastInputOthers, Localize("Fast Input others"), g_Config.m_ClFastInputOthers, &Button))
+		{
+			g_Config.m_ClFastInputOthers ^= 1;
+		}
+	}
+
+	if(!g_Config.m_ClSubTickAiming)
+	{
+		MainView.HSplitTop(20.0f, &Button, &MainView);
+		if(DoButton_CheckBox(&g_Config.m_ClFastInputRepredictHook, Localize("Repredict on mid-tick hook direction change (may lag)"), g_Config.m_ClFastInputRepredictHook, &Button))
+		{
+			g_Config.m_ClFastInputRepredictHook ^= 1;
 		}
 	}
 }
