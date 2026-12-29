@@ -278,7 +278,7 @@ void CBinds::GetKey(const char *pBindStr, char *pBuf, size_t BufSize) const
 			if(!pBind[0])
 				continue;
 
-			if(str_comp(pBind, pBindStr) == 0)
+			if(str_comp(pBind, pBindStr) == 0 || HasBindCommand(KeyId, Modifier, pBindStr))
 			{
 				GetKeyBindName(KeyId, Modifier, pBuf, BufSize);
 				return;
@@ -308,6 +308,52 @@ bool CBinds::HasBindCommand(int KeyId, int ModifierCombination, const char *pCom
 		pCmd = *pEnd ? pEnd + 1 : pEnd;
 	}
 	return false;
+}
+
+void CBinds::RemoveBindCommand(int KeyId, const char *pCommand, int ModifierCombination)
+{
+	const char *pCurrentBind = Get(KeyId, ModifierCombination);
+	if(!pCurrentBind[0])
+		return;
+
+	if(str_comp(pCurrentBind, pCommand) == 0)
+	{
+		Bind(KeyId, "", false, ModifierCombination);
+		return;
+	}
+
+	const int CommandLength = str_length(pCommand);
+	char aNewBind[IConsole::CMDLINE_LENGTH] = "";
+	char aToken[IConsole::CMDLINE_LENGTH];
+	const char *pCmd = pCurrentBind;
+	while(*pCmd)
+	{
+		while(*pCmd == ';' || *pCmd == ' ')
+			++pCmd;
+		const char *pEnd = pCmd;
+		while(*pEnd && *pEnd != ';')
+			++pEnd;
+		while(pEnd > pCmd && pEnd[-1] == ' ')
+			--pEnd;
+
+		if(!(pEnd - pCmd == CommandLength && str_comp_nocase_num(pCmd, pCommand, CommandLength) == 0) && pEnd > pCmd)
+		{
+			size_t TokenLength = (size_t)(pEnd - pCmd);
+			if(TokenLength >= sizeof(aToken))
+				TokenLength = sizeof(aToken) - 1;
+			str_copy(aToken, pCmd, TokenLength + 1);
+
+			if(aNewBind[0])
+				str_append(aNewBind, "; ");
+			str_append(aNewBind, aToken);
+		}
+
+		pCmd = *pEnd ? pEnd + 1 : pEnd;
+	}
+
+	Bind(KeyId, "", false, ModifierCombination);
+	if(aNewBind[0])
+		Bind(KeyId, aNewBind, false, ModifierCombination);
 }
 
 void CBinds::SetDefaults()

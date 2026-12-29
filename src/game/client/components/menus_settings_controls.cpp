@@ -216,6 +216,36 @@ void CMenusSettingsControls::UpdateBindOptions()
 		}
 	}
 
+	const auto AddBindSlotToOption = [](CBindOption &Option, const CBindSlot &BindSlot) {
+		auto ExistingBindSlot = Option.GetBindSlotElement(BindSlot);
+		if(ExistingBindSlot == Option.m_vCurrentBinds.end())
+		{
+			// Remove empty bind slot if one is present because it will be replaced with a bind slot for the new bind.
+			auto ExistingEmptyBindSlot = Option.GetBindSlotElement(EMPTY_BIND_SLOT);
+			if(ExistingEmptyBindSlot != Option.m_vCurrentBinds.end())
+			{
+				Option.m_vCurrentBinds.erase(ExistingEmptyBindSlot);
+			}
+
+			CBindSlotUiElement BindSlotUiElement = {BindSlot};
+			Option.m_vCurrentBinds.insert(
+				std::upper_bound(Option.m_vCurrentBinds.begin(), Option.m_vCurrentBinds.end(), BindSlotUiElement),
+				BindSlotUiElement);
+		}
+		else
+		{
+			ExistingBindSlot->m_ToBeDeleted = false;
+		}
+	};
+
+	const auto AddToCommandOption = [&](const char *pCommand, const CBindSlot &BindSlot) {
+		auto OptionIt = std::find_if(m_vBindOptions.begin(), m_vBindOptions.begin() + m_NumPredefinedBindOptions, [pCommand](const CBindOption &Option) {
+			return str_comp(Option.m_Command.c_str(), pCommand) == 0;
+		});
+		if(OptionIt != m_vBindOptions.begin() + m_NumPredefinedBindOptions)
+			AddBindSlotToOption(*OptionIt, BindSlot);
+	};
+
 	for(int Mod = KeyModifier::NONE; Mod < KeyModifier::COMBINATION_COUNT; Mod++)
 	{
 		for(int KeyId = KEY_FIRST; KeyId < KEY_LAST; KeyId++)
@@ -225,6 +255,20 @@ void CMenusSettingsControls::UpdateBindOptions()
 			if(!pBind[0])
 			{
 				continue;
+			}
+
+			if(str_find(pBind, ";") != nullptr)
+			{
+				const bool HasChatCursorBind = GameClient()->m_Binds.HasBindCommand(KeyId, Mod, "toggle_chat_cursor");
+				const bool HasScoreboardCursorBind = GameClient()->m_Binds.HasBindCommand(KeyId, Mod, "toggle_scoreboard_cursor");
+				if(HasChatCursorBind || HasScoreboardCursorBind)
+				{
+					if(HasChatCursorBind)
+						AddToCommandOption("toggle_chat_cursor", BindSlot);
+					if(HasScoreboardCursorBind)
+						AddToCommandOption("toggle_scoreboard_cursor", BindSlot);
+					continue;
+				}
 			}
 
 			auto ExistingOption = std::find_if(m_vBindOptions.begin(), m_vBindOptions.end(), [pBind](const CBindOption &Option) {
@@ -261,25 +305,7 @@ void CMenusSettingsControls::UpdateBindOptions()
 					}
 				}
 			}
-			auto ExistingBindSlot = ExistingOption->GetBindSlotElement(BindSlot);
-			if(ExistingBindSlot == ExistingOption->m_vCurrentBinds.end())
-			{
-				// Remove empty bind slot if one is present because it will be replaced with a bind slot for the new bind.
-				auto ExistingEmptyBindSlot = ExistingOption->GetBindSlotElement(EMPTY_BIND_SLOT);
-				if(ExistingEmptyBindSlot != ExistingOption->m_vCurrentBinds.end())
-				{
-					ExistingOption->m_vCurrentBinds.erase(ExistingEmptyBindSlot);
-				}
-
-				CBindSlotUiElement BindSlotUiElement = {BindSlot};
-				ExistingOption->m_vCurrentBinds.insert(
-					std::upper_bound(ExistingOption->m_vCurrentBinds.begin(), ExistingOption->m_vCurrentBinds.end(), BindSlotUiElement),
-					BindSlotUiElement);
-			}
-			else
-			{
-				ExistingBindSlot->m_ToBeDeleted = false;
-			}
+			AddBindSlotToOption(*ExistingOption, BindSlot);
 		}
 	}
 
@@ -546,7 +572,7 @@ void CMenusSettingsControls::RenderSettingsBinds(EBindOptionGroup Group, CUIRect
 				BindOption.m_AddNewBind = false;
 				if(CurrentBind.m_Bind.m_Key != KEY_UNKNOWN || KeyReaderResult.m_Bind.m_Key == KEY_UNKNOWN)
 				{
-					GameClient()->m_Binds.Bind(CurrentBind.m_Bind.m_Key, "", false, CurrentBind.m_Bind.m_ModifierMask);
+					GameClient()->m_Binds.RemoveBindCommand(CurrentBind.m_Bind.m_Key, BindOption.m_Command.c_str(), CurrentBind.m_Bind.m_ModifierMask);
 				}
 				if(KeyReaderResult.m_Bind.m_Key != KEY_UNKNOWN)
 				{
