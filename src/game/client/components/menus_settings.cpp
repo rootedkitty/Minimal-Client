@@ -14,6 +14,9 @@
 #include <game/client/ui.h>
 #include <game/localization.h>
 
+#include <algorithm>
+#include <iterator>
+
 void CMenus::SetNeedSendInfo()
 {
 	if(m_Dummy)
@@ -239,6 +242,90 @@ void CMenus::RenderSettingsMinimal(CUIRect MainView)
 		static CLineInput s_MinimizedReply(g_Config.m_ClAutoReplyMinimizedMessage, sizeof(g_Config.m_ClAutoReplyMinimizedMessage));
 		s_MinimizedReply.SetEmptyText(Localize("I am not tabbed in"));
 		Ui()->DoEditBox(&s_MinimizedReply, &Button, 12.0f);
+	}
+
+	MainView.HSplitTop(20.0f, nullptr, &MainView);
+	Ui()->DoLabel_AutoLineSize(Localize("Custom Resolution"), HeadlineFontSize, TEXTALIGN_ML, &MainView, HeadlineHeight);
+	MainView.HSplitTop(MarginSmall, nullptr, &MainView);
+
+	MainView.HSplitTop(LineSize, &Button, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClCustomResolution, Localize("Enable custom resolution"), g_Config.m_ClCustomResolution, &Button))
+	{
+		g_Config.m_ClCustomResolution ^= 1;
+	}
+
+	if(g_Config.m_ClCustomResolution)
+	{
+		const int RealWidth = std::max(1, Graphics()->WindowWidth());
+		const int RealHeight = std::max(1, Graphics()->WindowHeight());
+
+		auto RenderResolutionInput = [&](const char *pLabel, CLineInputNumber *pInput, int &Value, int MaxValue) {
+			CUIRect Row, Label, EditBox;
+			MainView.HSplitTop(LineSize + MarginSmall, &Row, &MainView);
+			Row.HSplitTop(MarginSmall, nullptr, &Row);
+
+			Row.VSplitLeft(90.0f, &Label, &Row);
+			Ui()->DoLabel(&Label, pLabel, 12.0f, TEXTALIGN_ML);
+			EditBox = Row;
+
+			if(!pInput->IsActive())
+			{
+				pInput->SetInteger(Value);
+			}
+
+			if(Ui()->DoEditBox(pInput, &EditBox, 12.0f))
+			{
+				Value = std::clamp(pInput->GetInteger(), 1, MaxValue);
+			}
+		};
+
+		static CLineInputNumber s_WidthInput;
+		RenderResolutionInput(Localize("Width"), &s_WidthInput, g_Config.m_ClCustomResolutionWidth, RealWidth);
+
+		static CLineInputNumber s_HeightInput;
+		RenderResolutionInput(Localize("Height"), &s_HeightInput, g_Config.m_ClCustomResolutionHeight, RealHeight);
+
+		CUIRect PresetRow;
+		MainView.HSplitTop(LineSize + MarginSmall, &PresetRow, &MainView);
+		PresetRow.HSplitTop(MarginSmall, nullptr, &PresetRow);
+
+		struct SPreset
+		{
+			const char *m_pLabel;
+			int m_Numerator;
+			int m_Denominator;
+		};
+		const SPreset aPresets[] = {
+			{"4:3", 4, 3},
+			{"5:4", 5, 4},
+			{"16:9", 16, 9},
+			{"16:10", 16, 10},
+			{Localize("Native"), 0, 0},
+		};
+		static CButtonContainer s_aPresetButtons[std::size(aPresets)];
+		const float PresetButtonWidth = (PresetRow.w - MarginSmall * (std::size(aPresets) - 1)) / std::size(aPresets);
+		for(size_t PresetIndex = 0; PresetIndex < std::size(aPresets); ++PresetIndex)
+		{
+			CUIRect PresetButton;
+			PresetRow.VSplitLeft(PresetButtonWidth, &PresetButton, &PresetRow);
+			if(DoButton_Menu(&s_aPresetButtons[PresetIndex], aPresets[PresetIndex].m_pLabel, 0, &PresetButton))
+			{
+				if(aPresets[PresetIndex].m_Numerator == 0 || aPresets[PresetIndex].m_Denominator == 0)
+				{
+					g_Config.m_ClCustomResolutionWidth = RealWidth;
+					g_Config.m_ClCustomResolutionHeight = RealHeight;
+				}
+				else
+				{
+					g_Config.m_ClCustomResolutionHeight = RealHeight;
+					g_Config.m_ClCustomResolutionWidth = std::clamp((RealHeight * aPresets[PresetIndex].m_Numerator + aPresets[PresetIndex].m_Denominator / 2) / aPresets[PresetIndex].m_Denominator, 1, RealWidth);
+				}
+			}
+			if(PresetIndex + 1 < std::size(aPresets))
+			{
+				PresetRow.VSplitLeft(MarginSmall, nullptr, &PresetRow);
+			}
+		}
 	}
 }
 

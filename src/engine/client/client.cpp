@@ -2857,6 +2857,14 @@ void CClient::Update()
 {
 	PumpNetwork();
 
+	// apply custom virtual resolution before game logic and rendering use ScreenAspect()
+	const float PrevScreenAspect = Graphics()->ScreenAspect();
+	Graphics()->SetCustomResolution(g_Config.m_ClCustomResolution != 0, g_Config.m_ClCustomResolutionWidth, g_Config.m_ClCustomResolutionHeight);
+	if(Graphics()->ScreenAspect() != PrevScreenAspect)
+	{
+		OnWindowResize();
+	}
+
 	// update editor/gameclient, before input snapping
 	if(m_EditorActive)
 		m_pEditor->OnUpdate();

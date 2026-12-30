@@ -1,6 +1,18 @@
 #include "graphics.h"
 
+#include <algorithm>
+
 // helper functions
+
+void IGraphics::SetCustomResolution(bool Enabled, int Width, int Height)
+{
+	const int MaxWidth = std::max(1, WindowWidth());
+	const int MaxHeight = std::max(1, WindowHeight());
+	m_CustomResolutionEnabled = Enabled;
+	m_CustomResolutionWidth = std::clamp(Width, 1, MaxWidth);
+	m_CustomResolutionHeight = std::clamp(Height, 1, MaxHeight);
+}
+
 void IGraphics::CalcScreenParams(float Aspect, float Zoom, float *pWidth, float *pHeight) const
 {
 	const float Amount = 1150 * 1000;

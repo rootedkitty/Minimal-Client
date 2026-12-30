@@ -3,6 +3,14 @@
 #ifndef GAME_VERSION_H
 #define GAME_VERSION_H
 
+// minimal client
+#ifndef MINIMAL_VERSION
+#define MINIMAL_VERSION "1.0.3"
+#endif
+
+#define CLIENT_NAME "Minimal Client"
+#define CLIENT_RELEASE_VERSION MINIMAL_VERSION
+
 // ddnet
 #define GAME_NAME "DDNet"
 #define DDNET_VERSION_NUMBER 20040

@@ -258,6 +258,9 @@ protected:
 	int m_ScreenWidth;
 	int m_ScreenHeight;
 	int m_ViewportX = 0;
+	bool m_CustomResolutionEnabled = false;
+	int m_CustomResolutionWidth = 1;
+	int m_CustomResolutionHeight = 1;
 	int m_DrawableWidth;
 	int m_DrawableHeight;
 	int m_ScreenRefreshRate;
@@ -292,7 +295,8 @@ public:
 	int ScreenWidth() const { return m_ScreenWidth; }
 	int ScreenHeight() const { return m_ScreenHeight; }
 	vec2 ScreenSize() const { return vec2(m_ScreenWidth, m_ScreenHeight); }
-	float ScreenAspect() const { return (float)ScreenWidth() / (float)ScreenHeight(); }
+	float ScreenAspect() const { return m_CustomResolutionEnabled ? (float)m_CustomResolutionWidth / (float)m_CustomResolutionHeight : (float)ScreenWidth() / (float)ScreenHeight(); }
+	void SetCustomResolution(bool Enabled, int Width, int Height);
 	float ScreenHiDPIScale() const { return m_ScreenHiDPIScale; }
 	int WindowWidth() const { return m_ScreenWidth / m_ScreenHiDPIScale; }
 	int WindowHeight() const { return m_ScreenHeight / m_ScreenHiDPIScale; }

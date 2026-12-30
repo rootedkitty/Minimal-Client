@@ -186,6 +186,9 @@ MACRO_CONFIG_INT(ClAutoReplyMuted, cl_auto_reply_muted, 0, 0, 1, CFGFLAG_CLIENT 
 MACRO_CONFIG_STR(ClAutoReplyMutedMessage, cl_auto_reply_muted_message, 128, "I have muted you", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Message to reply to muted players")
 MACRO_CONFIG_INT(ClAutoReplyMinimized, cl_auto_reply_minimized, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Auto reply when your game is minimized")
 MACRO_CONFIG_STR(ClAutoReplyMinimizedMessage, cl_auto_reply_minimized_message, 128, "I am not tabbed in", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Message to reply when your game is minimized")
+MACRO_CONFIG_INT(ClCustomResolution, cl_custom_resolution, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable custom virtual resolution to change screen proportions without changing window resolution")
+MACRO_CONFIG_INT(ClCustomResolutionWidth, cl_custom_resolution_width, 1440, 1, 65536, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Custom virtual resolution width")
+MACRO_CONFIG_INT(ClCustomResolutionHeight, cl_custom_resolution_height, 1080, 1, 65536, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Custom virtual resolution height")
 MACRO_CONFIG_INT(ClFatSkins, cl_fat_skins, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable fat skins")
 
 MACRO_CONFIG_COL(ClPlayer7ColorBody, player7_color_body, 0x1B6F74, CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_COLLIGHT7 | CFGFLAG_INSENSITIVE, "Player body color")
