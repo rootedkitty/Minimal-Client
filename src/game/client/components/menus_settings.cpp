@@ -25,8 +25,36 @@ void CMenus::SetNeedSendInfo()
 		m_NeedSendinfo = true;
 }
 
+static bool s_CustomResolutionPending = false;
+static double s_CustomResolutionPendingEnd = 0.0;
+static int s_CustomResolutionPrevWidth = 1440;
+static int s_CustomResolutionPrevHeight = 1080;
+static bool s_CustomResolutionSyncInputs = true;
+static CLineInputNumber s_CustomResolutionWidthInput;
+static CLineInputNumber s_CustomResolutionHeightInput;
+
 void CMenus::RenderSettings(CUIRect MainView)
 {
+	if(s_CustomResolutionPending)
+	{
+		const int WindowWidth = Graphics()->WindowWidth();
+		const int WindowHeight = Graphics()->WindowHeight();
+		const bool WindowSizeValid = WindowWidth > 0 && WindowHeight > 0;
+		if(!g_Config.m_ClCustomResolution)
+		{
+			g_Config.m_ClCustomResolutionWidth = std::clamp(s_CustomResolutionPrevWidth, 1, 65536);
+			g_Config.m_ClCustomResolutionHeight = std::clamp(s_CustomResolutionPrevHeight, 1, 65536);
+			s_CustomResolutionPending = false;
+			s_CustomResolutionSyncInputs = true;
+		}
+		else if(WindowSizeValid && Client()->LocalTime() >= s_CustomResolutionPendingEnd)
+		{
+			g_Config.m_ClCustomResolutionWidth = std::clamp(s_CustomResolutionPrevWidth, 1, WindowWidth);
+			g_Config.m_ClCustomResolutionHeight = std::clamp(s_CustomResolutionPrevHeight, 1, WindowHeight);
+			s_CustomResolutionPending = false;
+			s_CustomResolutionSyncInputs = true;
+		}
+	}
 	// render background
 	CUIRect Button, TabBar, RestartBar;
 	MainView.VSplitRight(120.0f, &MainView, &TabBar);
@@ -172,6 +200,8 @@ void CMenus::RenderSettingsMinimal(CUIRect MainView)
 	static constexpr float MarginSmall = 5.0f;
 	static constexpr float LineSize = 20.0f;
 
+	MainView.VSplitLeft(MainView.w * 0.5f, &MainView, nullptr);
+
 	CUIRect Button;
 	Ui()->DoLabel_AutoLineSize(Localize("Input"), HeadlineFontSize, TEXTALIGN_ML, &MainView, HeadlineHeight);
 	MainView.HSplitTop(MarginSmall, nullptr, &MainView);
@@ -252,14 +282,56 @@ void CMenus::RenderSettingsMinimal(CUIRect MainView)
 	if(DoButton_CheckBox(&g_Config.m_ClCustomResolution, Localize("Enable custom resolution"), g_Config.m_ClCustomResolution, &Button))
 	{
 		g_Config.m_ClCustomResolution ^= 1;
+		if(g_Config.m_ClCustomResolution)
+			s_CustomResolutionSyncInputs = true;
+	}
+
+
+
+	const int WindowWidth = Graphics()->WindowWidth();
+	const int WindowHeight = Graphics()->WindowHeight();
+	const bool WindowSizeValid = WindowWidth > 0 && WindowHeight > 0;
+	const int RealWidth = std::max(1, WindowWidth);
+	const int RealHeight = std::max(1, WindowHeight);
+	if(s_CustomResolutionPending)
+	{
+		if(!g_Config.m_ClCustomResolution)
+		{
+			g_Config.m_ClCustomResolutionWidth = std::clamp(s_CustomResolutionPrevWidth, 1, 65536);
+			g_Config.m_ClCustomResolutionHeight = std::clamp(s_CustomResolutionPrevHeight, 1, 65536);
+			s_CustomResolutionPending = false;
+			s_CustomResolutionSyncInputs = true;
+		}
+		else if(WindowSizeValid && Client()->LocalTime() >= s_CustomResolutionPendingEnd)
+		{
+			g_Config.m_ClCustomResolutionWidth = std::clamp(s_CustomResolutionPrevWidth, 1, WindowWidth);
+			g_Config.m_ClCustomResolutionHeight = std::clamp(s_CustomResolutionPrevHeight, 1, WindowHeight);
+			s_CustomResolutionPending = false;
+			s_CustomResolutionSyncInputs = true;
+		}
 	}
 
 	if(g_Config.m_ClCustomResolution)
 	{
-		const int RealWidth = std::max(1, Graphics()->WindowWidth());
-		const int RealHeight = std::max(1, Graphics()->WindowHeight());
 
-		auto RenderResolutionInput = [&](const char *pLabel, CLineInputNumber *pInput, int &Value, int MaxValue) {
+		auto StartCustomResolutionPreview = [&](int NewWidth, int NewHeight) {
+			if(!WindowSizeValid)
+				return;
+			NewWidth = std::clamp(NewWidth, 1, WindowWidth);
+			NewHeight = std::clamp(NewHeight, 1, WindowHeight);
+			if(!s_CustomResolutionPending)
+			{
+				s_CustomResolutionPrevWidth = std::clamp(g_Config.m_ClCustomResolutionWidth, 1, WindowWidth);
+				s_CustomResolutionPrevHeight = std::clamp(g_Config.m_ClCustomResolutionHeight, 1, WindowHeight);
+			}
+			g_Config.m_ClCustomResolutionWidth = NewWidth;
+			g_Config.m_ClCustomResolutionHeight = NewHeight;
+			s_CustomResolutionPending = true;
+			s_CustomResolutionPendingEnd = Client()->LocalTime() + 10.0;
+		};
+
+
+		auto RenderResolutionInput = [&](const char *pLabel, CLineInputNumber *pInput, int &Value, int MaxValue, CUIRect *pSideButton = nullptr) {
 			CUIRect Row, Label, EditBox;
 			MainView.HSplitTop(LineSize + MarginSmall, &Row, &MainView);
 			Row.HSplitTop(MarginSmall, nullptr, &Row);
@@ -267,23 +339,44 @@ void CMenus::RenderSettingsMinimal(CUIRect MainView)
 			Row.VSplitLeft(90.0f, &Label, &Row);
 			Ui()->DoLabel(&Label, pLabel, 12.0f, TEXTALIGN_ML);
 			EditBox = Row;
-
-			if(!pInput->IsActive())
+			if(pSideButton != nullptr)
 			{
-				pInput->SetInteger(Value);
+				EditBox.VSplitRight(70.0f, &EditBox, pSideButton);
+				EditBox.VSplitRight(MarginSmall, &EditBox, nullptr);
 			}
 
-			if(Ui()->DoEditBox(pInput, &EditBox, 12.0f))
+			const bool WasActive = pInput->IsActive();
+
+			Ui()->DoEditBox(pInput, &EditBox, 12.0f);
+
+			if(WasActive && !pInput->IsActive())
 			{
-				Value = std::clamp(pInput->GetInteger(), 1, MaxValue);
+				int NewValue = Value;
+				if(pInput->GetString()[0] != '\0')
+					NewValue = pInput->GetInteger();
+				NewValue = std::clamp(NewValue, 1, MaxValue);
+				pInput->SetInteger(NewValue);
 			}
 		};
+		if(s_CustomResolutionSyncInputs)
+		{
+			s_CustomResolutionWidthInput.SetInteger(g_Config.m_ClCustomResolutionWidth);
+			s_CustomResolutionHeightInput.SetInteger(g_Config.m_ClCustomResolutionHeight);
+			s_CustomResolutionSyncInputs = false;
+		}
 
-		static CLineInputNumber s_WidthInput;
-		RenderResolutionInput(Localize("Width"), &s_WidthInput, g_Config.m_ClCustomResolutionWidth, RealWidth);
-
-		static CLineInputNumber s_HeightInput;
-		RenderResolutionInput(Localize("Height"), &s_HeightInput, g_Config.m_ClCustomResolutionHeight, RealHeight);
+		RenderResolutionInput("Width", &s_CustomResolutionWidthInput, g_Config.m_ClCustomResolutionWidth, WindowWidth);
+		CUIRect ApplyButton;
+		RenderResolutionInput("Height", &s_CustomResolutionHeightInput, g_Config.m_ClCustomResolutionHeight, WindowHeight, &ApplyButton);
+		static CButtonContainer s_ApplyButton;
+		if(DoButton_Menu(&s_ApplyButton, Localize("Apply"), 0, &ApplyButton) && WindowSizeValid)
+		{
+			const int NewWidth = std::clamp(s_CustomResolutionWidthInput.GetString()[0] == '\0' ? g_Config.m_ClCustomResolutionWidth : s_CustomResolutionWidthInput.GetInteger(), 1, WindowWidth);
+			const int NewHeight = std::clamp(s_CustomResolutionHeightInput.GetString()[0] == '\0' ? g_Config.m_ClCustomResolutionHeight : s_CustomResolutionHeightInput.GetInteger(), 1, WindowHeight);
+			s_CustomResolutionWidthInput.SetInteger(NewWidth);
+			s_CustomResolutionHeightInput.SetInteger(NewHeight);
+			StartCustomResolutionPreview(NewWidth, NewHeight);
+		}
 
 		CUIRect PresetRow;
 		MainView.HSplitTop(LineSize + MarginSmall, &PresetRow, &MainView);
@@ -297,8 +390,6 @@ void CMenus::RenderSettingsMinimal(CUIRect MainView)
 		};
 		const SPreset aPresets[] = {
 			{"4:3", 4, 3},
-			{"5:4", 5, 4},
-			{"16:9", 16, 9},
 			{"16:10", 16, 10},
 			{Localize("Native"), 0, 0},
 		};
@@ -308,22 +399,72 @@ void CMenus::RenderSettingsMinimal(CUIRect MainView)
 		{
 			CUIRect PresetButton;
 			PresetRow.VSplitLeft(PresetButtonWidth, &PresetButton, &PresetRow);
-			if(DoButton_Menu(&s_aPresetButtons[PresetIndex], aPresets[PresetIndex].m_pLabel, 0, &PresetButton))
+			if(DoButton_Menu(&s_aPresetButtons[PresetIndex], aPresets[PresetIndex].m_pLabel, 0, &PresetButton) && WindowSizeValid)
 			{
-				if(aPresets[PresetIndex].m_Numerator == 0 || aPresets[PresetIndex].m_Denominator == 0)
+				int NewWidth = WindowWidth;
+				int NewHeight = WindowHeight;
+				if(aPresets[PresetIndex].m_Numerator != 0 && aPresets[PresetIndex].m_Denominator != 0)
 				{
-					g_Config.m_ClCustomResolutionWidth = RealWidth;
-					g_Config.m_ClCustomResolutionHeight = RealHeight;
+					NewHeight = WindowHeight;
+					NewWidth = std::clamp((WindowHeight * aPresets[PresetIndex].m_Numerator + aPresets[PresetIndex].m_Denominator / 2) / aPresets[PresetIndex].m_Denominator, 1, WindowWidth);
 				}
-				else
-				{
-					g_Config.m_ClCustomResolutionHeight = RealHeight;
-					g_Config.m_ClCustomResolutionWidth = std::clamp((RealHeight * aPresets[PresetIndex].m_Numerator + aPresets[PresetIndex].m_Denominator / 2) / aPresets[PresetIndex].m_Denominator, 1, RealWidth);
-				}
+				s_CustomResolutionWidthInput.SetInteger(NewWidth);
+				s_CustomResolutionHeightInput.SetInteger(NewHeight);
+				StartCustomResolutionPreview(NewWidth, NewHeight);
 			}
 			if(PresetIndex + 1 < std::size(aPresets))
 			{
 				PresetRow.VSplitLeft(MarginSmall, nullptr, &PresetRow);
+			}
+		}
+
+		if(s_CustomResolutionPending)
+		{
+			const int SecondsLeft = std::max(0, (int)(s_CustomResolutionPendingEnd - Client()->LocalTime() + 0.999));
+			CUIRect Screen = *Ui()->Screen();
+			Screen.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f), IGraphics::CORNER_NONE, 0.0f);
+
+			CUIRect Dialog, Title, Message, Buttons, KeepButton, RevertButton;
+			Screen.Margin((Screen.w - 320.0f) / 2.0f, &Dialog);
+			Dialog.y = (Screen.h - 120.0f) / 2.0f;
+			Dialog.h = 120.0f;
+			Dialog.Draw(ColorRGBA(0.12f, 0.12f, 0.12f, 0.98f), IGraphics::CORNER_ALL, 8.0f);
+			Dialog.Margin(10.0f, &Dialog);
+
+			Dialog.HSplitTop(24.0f, &Title, &Dialog);
+			Ui()->DoLabel(&Title, Localize("Apply custom resolution?"), 18.0f, TEXTALIGN_MC);
+			Dialog.HSplitTop(8.0f, nullptr, &Dialog);
+			Dialog.HSplitTop(20.0f, &Message, &Dialog);
+			char aBuf[128];
+			str_format(aBuf, sizeof(aBuf), "%s %ds", Localize("Reverting in"), SecondsLeft);
+			Ui()->DoLabel(&Message, aBuf, 12.0f, TEXTALIGN_MC);
+			Dialog.HSplitTop(12.0f, nullptr, &Dialog);
+			Dialog.HSplitTop(LineSize, &Buttons, &Dialog);
+
+			Buttons.VSplitMid(&RevertButton, &KeepButton, 10.0f);
+			static CButtonContainer s_RevertButton;
+			static CButtonContainer s_KeepButton;
+			if(DoButton_Menu(&s_RevertButton, Localize("Revert"), 0, &RevertButton))
+			{
+				const int WindowWidth = Graphics()->WindowWidth();
+				const int WindowHeight = Graphics()->WindowHeight();
+				if(WindowWidth > 0 && WindowHeight > 0)
+				{
+					g_Config.m_ClCustomResolutionWidth = std::clamp(s_CustomResolutionPrevWidth, 1, WindowWidth);
+					g_Config.m_ClCustomResolutionHeight = std::clamp(s_CustomResolutionPrevHeight, 1, WindowHeight);
+				}
+				else
+				{
+					g_Config.m_ClCustomResolutionWidth = std::clamp(s_CustomResolutionPrevWidth, 1, 65536);
+					g_Config.m_ClCustomResolutionHeight = std::clamp(s_CustomResolutionPrevHeight, 1, 65536);
+				}
+				s_CustomResolutionWidthInput.SetInteger(g_Config.m_ClCustomResolutionWidth);
+				s_CustomResolutionHeightInput.SetInteger(g_Config.m_ClCustomResolutionHeight);
+				s_CustomResolutionPending = false;
+			}
+			if(DoButton_Menu(&s_KeepButton, Localize("Keep"), 0, &KeepButton))
+			{
+				s_CustomResolutionPending = false;
 			}
 		}
 	}
