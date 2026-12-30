@@ -895,6 +895,62 @@ void CChat::OnMessage(int MsgType, void *pRawMsg)
 	{
 		CNetMsg_Sv_Chat *pMsg = (CNetMsg_Sv_Chat *)pRawMsg;
 
+		if(Client()->State() != IClient::STATE_DEMOPLAYBACK)
+		{
+			const int ClientId = pMsg->m_ClientId;
+			if(ClientId >= 0 && ClientId < MAX_CLIENTS)
+			{
+				const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+				if(ClientId == LocalId)
+				{
+					str_copy(m_aPreviousOwnMessage, pMsg->m_pMessage, sizeof(m_aPreviousOwnMessage));
+				}
+				else
+				{
+					bool PingMessage = false;
+					const bool ValidIds = !(GameClient()->m_aLocalIds[0] < 0 || (GameClient()->Client()->DummyConnected() && GameClient()->m_aLocalIds[1] < 0));
+					if(ValidIds && ClientId != GameClient()->m_aLocalIds[0] && (!GameClient()->Client()->DummyConnected() || ClientId != GameClient()->m_aLocalIds[1]))
+					{
+						PingMessage |= LineShouldHighlight(pMsg->m_pMessage, GameClient()->m_aClients[GameClient()->m_aLocalIds[0]].m_aName);
+						PingMessage |= GameClient()->Client()->DummyConnected() && LineShouldHighlight(pMsg->m_pMessage, GameClient()->m_aClients[GameClient()->m_aLocalIds[1]].m_aName);
+					}
+					if(pMsg->m_Team == TEAM_WHISPER_RECV)
+						PingMessage = true;
+
+					if(PingMessage)
+					{
+						char aPlayerName[MAX_NAME_LENGTH];
+						str_copy(aPlayerName, GameClient()->m_aClients[ClientId].m_aName, sizeof(aPlayerName));
+
+						const bool PlayerMuted = GameClient()->m_aClients[ClientId].m_Foe || GameClient()->m_aClients[ClientId].m_ChatIgnore;
+						if(g_Config.m_ClAutoReplyMuted && PlayerMuted)
+						{
+							char aBuf[256];
+							if(pMsg->m_Team == TEAM_WHISPER_RECV || ServerCommandExists("w"))
+								str_format(aBuf, sizeof(aBuf), "/w %s %s", aPlayerName, g_Config.m_ClAutoReplyMutedMessage);
+							else
+								str_format(aBuf, sizeof(aBuf), "%s: %s", aPlayerName, g_Config.m_ClAutoReplyMutedMessage);
+							SendNonDuplicateMessage(0, aBuf);
+							goto skip_auto_reply;
+						}
+
+						IEngineGraphics *pGraphics = Kernel()->RequestInterface<IEngineGraphics>();
+						if(g_Config.m_ClAutoReplyMinimized && pGraphics && !pGraphics->WindowActive())
+						{
+							char aBuf[256];
+							if(pMsg->m_Team == TEAM_WHISPER_RECV || ServerCommandExists("w"))
+								str_format(aBuf, sizeof(aBuf), "/w %s %s", aPlayerName, g_Config.m_ClAutoReplyMinimizedMessage);
+							else
+								str_format(aBuf, sizeof(aBuf), "%s: %s", aPlayerName, g_Config.m_ClAutoReplyMinimizedMessage);
+							SendNonDuplicateMessage(0, aBuf);
+							goto skip_auto_reply;
+						}
+					}
+				}
+			}
+		}
+	skip_auto_reply:
+
 		/*
 		if(g_Config.m_ClCensorChat)
 		{
@@ -946,6 +1002,27 @@ bool CChat::LineShouldHighlight(const char *pLine, const char *pName)
 		pHit = str_utf8_find_nocase(pHit + 1, pName);
 	}
 
+	return false;
+}
+
+bool CChat::ServerCommandExists(const char *pCommand)
+{
+	for(const auto &Command : m_vServerCommands)
+	{
+		if(str_comp_nocase(Command.m_aName, pCommand) == 0)
+			return true;
+	}
+	return false;
+}
+
+bool CChat::SendNonDuplicateMessage(int Team, const char *pLine)
+{
+	if(str_comp(pLine, m_aPreviousOwnMessage) != 0)
+	{
+		SendChat(Team, pLine);
+		return true;
+	}
+	str_copy(m_aPreviousOwnMessage, pLine, sizeof(m_aPreviousOwnMessage));
 	return false;
 }
 

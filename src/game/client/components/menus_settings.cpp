@@ -164,32 +164,81 @@ void CMenus::RenderSettings(CUIRect MainView)
 
 void CMenus::RenderSettingsMinimal(CUIRect MainView)
 {
+	static constexpr float HeadlineHeight = 30.0f;
+	static constexpr float HeadlineFontSize = 20.0f;
+	static constexpr float MarginSmall = 5.0f;
+	static constexpr float LineSize = 20.0f;
+
 	CUIRect Button;
-	MainView.HSplitTop(20.0f, &Button, &MainView);
+	Ui()->DoLabel_AutoLineSize(Localize("Input"), HeadlineFontSize, TEXTALIGN_ML, &MainView, HeadlineHeight);
+	MainView.HSplitTop(MarginSmall, nullptr, &MainView);
+
+	MainView.HSplitTop(LineSize, &Button, &MainView);
 	if(DoButton_CheckBox(&g_Config.m_ClFastInput, Localize("Fast Input (reduced visual delay)"), g_Config.m_ClFastInput, &Button))
 	{
 		g_Config.m_ClFastInput ^= 1;
 	}
 
-	MainView.HSplitTop(20.0f, &Button, &MainView);
+	MainView.HSplitTop(LineSize, &Button, &MainView);
 	Ui()->DoScrollbarOption(&g_Config.m_ClFastInputAmount, &g_Config.m_ClFastInputAmount, &Button, Localize("Amount"), 1, 40, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "ms");
 
 	if(g_Config.m_ClFastInput)
 	{
-		MainView.HSplitTop(20.0f, &Button, &MainView);
+		MainView.HSplitTop(LineSize, &Button, &MainView);
 		if(DoButton_CheckBox(&g_Config.m_ClFastInputOthers, Localize("Fast Input others"), g_Config.m_ClFastInputOthers, &Button))
 		{
 			g_Config.m_ClFastInputOthers ^= 1;
 		}
 	}
 
+	MainView.HSplitTop(LineSize, &Button, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClSubTickAiming, Localize("Sub-Tick aiming"), g_Config.m_ClSubTickAiming, &Button))
+	{
+		g_Config.m_ClSubTickAiming ^= 1;
+	}
+
 	if(!g_Config.m_ClSubTickAiming)
 	{
-		MainView.HSplitTop(20.0f, &Button, &MainView);
+		MainView.HSplitTop(LineSize, &Button, &MainView);
 		if(DoButton_CheckBox(&g_Config.m_ClFastInputRepredictHook, Localize("Repredict on mid-tick hook direction change (may lag)"), g_Config.m_ClFastInputRepredictHook, &Button))
 		{
 			g_Config.m_ClFastInputRepredictHook ^= 1;
 		}
+	}
+
+	MainView.HSplitTop(20.0f, nullptr, &MainView);
+	Ui()->DoLabel_AutoLineSize(Localize("Auto Reply"), HeadlineFontSize, TEXTALIGN_ML, &MainView, HeadlineHeight);
+	MainView.HSplitTop(MarginSmall, nullptr, &MainView);
+
+	MainView.HSplitTop(LineSize, &Button, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClAutoReplyMuted, Localize("Auto reply to muted players"), g_Config.m_ClAutoReplyMuted, &Button))
+	{
+		g_Config.m_ClAutoReplyMuted ^= 1;
+	}
+
+	MainView.HSplitTop(LineSize + MarginSmall, &Button, &MainView);
+	if(g_Config.m_ClAutoReplyMuted)
+	{
+		Button.HSplitTop(MarginSmall, nullptr, &Button);
+		static CLineInput s_MutedReply(g_Config.m_ClAutoReplyMutedMessage, sizeof(g_Config.m_ClAutoReplyMutedMessage));
+		s_MutedReply.SetEmptyText(Localize("I have muted you"));
+		Ui()->DoEditBox(&s_MutedReply, &Button, 12.0f);
+	}
+	MainView.HSplitTop(MarginSmall, nullptr, &MainView);
+
+	MainView.HSplitTop(LineSize, &Button, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClAutoReplyMinimized, Localize("Auto reply when tabbed out"), g_Config.m_ClAutoReplyMinimized, &Button))
+	{
+		g_Config.m_ClAutoReplyMinimized ^= 1;
+	}
+
+	MainView.HSplitTop(LineSize + MarginSmall, &Button, &MainView);
+	if(g_Config.m_ClAutoReplyMinimized)
+	{
+		Button.HSplitTop(MarginSmall, nullptr, &Button);
+		static CLineInput s_MinimizedReply(g_Config.m_ClAutoReplyMinimizedMessage, sizeof(g_Config.m_ClAutoReplyMinimizedMessage));
+		s_MinimizedReply.SetEmptyText(Localize("I am not tabbed in"));
+		Ui()->DoEditBox(&s_MinimizedReply, &Button, 12.0f);
 	}
 }
 

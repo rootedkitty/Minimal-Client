@@ -197,6 +197,10 @@ class CChat : public CComponent
 	void ShowMouseForChat();
 	void HideMouseForChat();
 
+	char m_aPreviousOwnMessage[MAX_CHAT_LENGTH] = "";
+	bool ServerCommandExists(const char *pCommand);
+	bool SendNonDuplicateMessage(int Team, const char *pLine);
+
 public:
 	CChat();
 	int Sizeof() const override { return sizeof(*this); }
